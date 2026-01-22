@@ -1,0 +1,111 @@
+#SECTION 1
+
+
+# --- CELLULE 1 : INITIALISATION (À lancer une seule fois) ---
+from google.colab import auth
+import gspread
+from google.auth import default
+
+# Authentification Google
+auth.authenticate_user()
+creds, _ = default()
+gc = gspread.authorize(creds)
+
+print("✅ Connexion Google Sheets établie !")
+
+
+#SECTION 2 : Tout télécharger
+
+import pandas as pd
+from google.colab import files
+
+try:
+
+  idClasseur_SourceGlobale = "15wfI8br-rv3erAw89TfFtuzVx-pjD0LAy1_UI41t4jo"
+  idClasseur_GB = ""
+  idClasseur_FR = ""
+  #ID feuille des Tests : 2112287221
+  #ID feuille spécifique : GB & NL & FR : 1387006100
+  #Autre feuille : Avis Péda etc : 376171744
+  ss = gc.open_by_key(idClasseur_SourceGlobale)
+  print(ss.url)
+  data_Addresses = ss.get_worksheet_by_id("1386025949").get_values("A1:D20")
+
+
+  nom_fichier_final = "RéponsesAuxTestsDeLangues_Total.xlsx"
+
+  liste_onglets = data_Addresses[1:]
+  # 2. Utilisation de ExcelWriter pour créer le fichier avec plusieurs onglets
+  with pd.ExcelWriter(nom_fichier_final) as writer:
+    for item in liste_onglets:
+      try:
+        cur_IDss    = item[2]
+        cur_IDsh    = item[3]
+
+        cur_ss      = gc.open_by_key(cur_IDss)
+
+        cur_sh      = cur_ss.get_worksheet_by_id(int(cur_IDsh))
+
+        valeurs_feuille    = cur_sh.get_all_values()
+        #print(valeurs_feuille)
+        if len( valeurs_feuille) > 0:
+          df_a_enregistrer      = pd.DataFrame(valeurs_feuille[1:], columns=valeurs_feuille[0])
+
+
+
+          df_a_enregistrer.to_excel(writer, sheet_name=str(item[0]), index=False)
+        else:
+          print(f"La feuille {item[0]} est vide : {e}")
+
+      except Exception as e:
+        print(e)
+
+    # 3. Téléchargement du fichier final sur ton PC
+    files.download(nom_fichier_final)
+
+
+except gspread.exceptions.SpreadsheetNotFound:
+    print("Spreadsheet non-trouvé")
+
+
+
+
+
+
+
+
+
+
+#SECTION 3 : test téléchargement d'une feuille en filtrant par date
+
+from numpy import exceptions
+import pandas as pd
+from datetime import datetime
+from google.colab import files
+
+try:
+
+  ID_Classeur  = "15wfI8br-rv3erAw89TfFtuzVx-pjD0LAy1_UI41t4jo"
+  ID_SandBox   = "1916276695"
+  ss = gc.open_by_key(ID_Classeur)
+
+  data = ss.get_worksheet_by_id(int(ID_SandBox)).get_all_values()
+  df   = pd.DataFrame(data[1:], columns=data[0])
+
+  nom_colonne_a = df.columns[0]
+  # 3. Conversion de toute la colonne en Date (Format datetime)
+  # L'argument errors='coerce' transforme les erreurs en "NaT" (Not a Time) au lieu de bloquer le code
+  df[nom_colonne_a] = pd.to_datetime(df[nom_colonne_a], errors='coerce')
+  print(datetime.now())
+  # 3. Calcul de la date limite sans relativedelta (en jours)
+  # 15 mois x 30.4 jours en moyenne = ~457 jours
+  date_limite = pd.Timestamp.now() - pd.Timedelta(days=60)
+  print(date_limite)
+  # 4. Filtrage
+  df_filtre = df[df[nom_colonne_a] >= date_limite].copy()
+  nom_fichier = "export_donnees_filtrees.xlsx"
+  df_filtre.to_excel(nom_fichier, index=False)
+  files.download(nom_fichier)
+
+except gspread.Exceptions.SpreadsheetNotFound:
+  print("Spreadsheet non-trouvée")
