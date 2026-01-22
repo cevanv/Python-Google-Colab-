@@ -14,6 +14,14 @@ gc = gspread.authorize(creds)
 print("✅ Connexion Google Sheets établie !")
 
 
+
+
+
+
+
+
+
+
 #SECTION 2 : Tout télécharger
 
 import pandas as pd
